@@ -142,8 +142,49 @@ function progressLabel(index: number, total: number): string {
   return `[${index + 1}/${total}]`;
 }
 
-function logConvertFailure(filePath: string, err: unknown, step: string): void {
-  console.error(`[photosync] ${step} convert failed`, filePath, err);
+function isPermissionError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    "code" in err &&
+    (err.code === "EACCES" || err.code === "EPERM")
+  );
+}
+
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  return String(err);
+}
+
+function logPermissionFailure(
+  step: string,
+  operation: "convert" | "copy",
+  src: string,
+  err: unknown,
+): void {
+  const errno = err as NodeJS.ErrnoException;
+  const blockedPath = errno.path ?? src;
+
+  console.error(
+    `[photosync] ${step} ${operation} failed: permission denied at ${blockedPath}`,
+  );
+  console.error(
+    `[photosync] Fix permissions in the Synology UI for /homes/admin and apply permissions to all subfolders, then remount and retry.`,
+  );
+}
+
+function logConvertFailure(
+  filePath: string,
+  dest: string,
+  err: unknown,
+  step: string,
+): void {
+  if (isPermissionError(err)) {
+    logPermissionFailure(step, "convert", filePath, err);
+  } else {
+    console.error(
+      `[photosync] ${step} convert failed ${filePath} → ${dest}: ${getErrorMessage(err)}`,
+    );
+  }
 }
 
 async function convertHeicToJpeg(
@@ -262,7 +303,7 @@ export async function syncOneFile(
       });
       console.log(`[photosync] ${step} converted`, dest);
     } catch (err) {
-      logConvertFailure(src, err, step);
+      logConvertFailure(src, dest, err, step);
     }
     return dest;
   }
@@ -271,7 +312,13 @@ export async function syncOneFile(
     await copyFileViaBuffer(src, dest);
     console.log(`[photosync] ${step} copied`, dest);
   } catch (err) {
-    console.error(`[photosync] ${step} copy failed`, src, "→", dest, err);
+    if (isPermissionError(err)) {
+      logPermissionFailure(step, "copy", src, err);
+    } else {
+      console.error(
+        `[photosync] ${step} copy failed ${src} → ${dest}: ${getErrorMessage(err)}`,
+      );
+    }
   }
   return dest;
 }
