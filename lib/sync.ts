@@ -9,6 +9,106 @@ import type { FileMetadata, FilesPayload } from "./types.js";
 export type { FileMetadata, FilesPayload } from "./types.js";
 export { OUT_DIR, PHOTOS_ROOT } from "./config.js";
 
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+export type YearSummary = {
+  year: number;
+  total: number;
+  busiestMonth: {
+    month: number;
+    name: string;
+    count: number;
+  } | null;
+};
+
+export type RunSummary = {
+  total: number;
+  unknownDate: number;
+  years: YearSummary[];
+};
+
+export function summarizeFiles(files: FileMetadata[]): RunSummary {
+  const counts = new Map<number, Map<number, number>>();
+  let unknownDate = 0;
+
+  for (const file of files) {
+    const timestamp = Number(file.time);
+    const date = Number.isFinite(timestamp)
+      ? new Date(timestamp * 1000)
+      : new Date(NaN);
+
+    if (Number.isNaN(date.getTime())) {
+      unknownDate++;
+      continue;
+    }
+
+    const year = date.getFullYear();
+    const month = date.getMonth() + 1;
+    const months = counts.get(year) ?? new Map<number, number>();
+    months.set(month, (months.get(month) ?? 0) + 1);
+    counts.set(year, months);
+  }
+
+  const years = [...counts.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([year, months]): YearSummary => {
+      let busiestMonth: YearSummary["busiestMonth"] = null;
+      let total = 0;
+
+      for (const [month, count] of months) {
+        total += count;
+        if (
+          busiestMonth === null ||
+          count > busiestMonth.count ||
+          (count === busiestMonth.count && month < busiestMonth.month)
+        ) {
+          busiestMonth = {
+            month,
+            name: MONTH_NAMES[month - 1],
+            count,
+          };
+        }
+      }
+
+      return { year, total, busiestMonth };
+    });
+
+  return { total: files.length - unknownDate, unknownDate, years };
+}
+
+export function printRunSummary(summary: RunSummary): void {
+  console.log("");
+  console.log(`Photos summary: ${summary.total} dated record(s)`);
+  if (summary.unknownDate > 0) {
+    console.log(`- Unknown date: ${summary.unknownDate} record(s)`);
+  }
+  if (summary.years.length === 0) {
+    console.log("- No dated photos in this run");
+    return;
+  }
+
+  for (const year of summary.years) {
+    const busiest = year.busiestMonth;
+    const busiestText = busiest
+      ? `; busiest month: ${busiest.name} (${busiest.count})`
+      : "";
+    console.log(`- ${year.year}: ${year.total} photo(s)${busiestText}`);
+  }
+}
+
 export function recurseFiles(outDir: string): string[] {
   const files = [];
   const filesInOutDir = fs.readdirSync(outDir);
@@ -86,7 +186,7 @@ export async function syncOneFile(
   const root = getRoot(meta.owner_user_id);
   if (!root) {
     console.error(`not got a root folder for ${JSON.stringify(meta)}`)
-    return
+    return "";
   }
   const src = path.join(root, meta.additional.folder, meta.filename);
 
@@ -185,7 +285,7 @@ function filterIgnoredFilenames(files: string[]): string[] {
 export async function syncFiles(
   files: FileMetadata[],
   outDir: string = OUT_DIR,
-): Promise<{ received: number; staleFiles: string[] }> {
+): Promise<{ received: number; staleFiles: string[]; summary: RunSummary }> {
   let filesInOutDir = filterIgnoredFilenames(recurseFiles(outDir));
 
   fs.mkdirSync(outDir, { recursive: true });
@@ -212,5 +312,8 @@ export async function syncFiles(
 
   console.log(`list of files which are old: ${extraFiles.join(" ")}`);
 
-  return { received: files.length, staleFiles: filesInOutDir };
+  const summary = summarizeFiles(files);
+  printRunSummary(summary);
+
+  return { received: files.length, staleFiles: filesInOutDir, summary };
 }

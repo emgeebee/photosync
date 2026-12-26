@@ -5,4 +5,4 @@ const files = JSON.parse(
   fs.readFileSync("cache/files.json", "utf8"),
 ) as FileMetadata[];
 
- syncFiles(files);
+await syncFiles(files);

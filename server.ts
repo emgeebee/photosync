@@ -30,9 +30,9 @@ app.post("/api/files", async (req: Request, res: Response) => {
 
   fs.writeFileSync("cache/files.json", JSON.stringify(files, null, 2));
 
-  const { received } = await syncFiles(files as FileMetadata[]);
+  const { received, summary } = await syncFiles(files as FileMetadata[]);
 
-  res.json({ ok: true, received });
+  res.json({ ok: true, received, summary });
 });
 
 app.get("/health", (_req: Request, res: Response) => {
