@@ -81,6 +81,11 @@ Photos are written beneath the output directory using their captured timestamps:
 
 HEIC/HEIF files are converted to JPEG. Existing destination files are skipped.
 
+Synology Photos may include source or backup files with `_original` in their
+names. Photosync does not create these files; they may be created by Synology
+to retain original media alongside converted or edited variants. When checking
+for stale output files, photosync ignores filenames containing `_original`.
+
 ## Run summary
 
 At the end of every sync, photosync prints a dated-record summary:
