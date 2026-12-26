@@ -1,0 +1,26 @@
+{
+  "name": "photosync",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "start": "tsx server.ts",
+    "local": "tsx local.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.33.0",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "exiftool-vendored": "^35.15.1",
+    "express": "^4.21.2",
+    "heic-convert": "^2.1.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.3"
+  }
+}
