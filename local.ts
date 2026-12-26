@@ -5,4 +5,7 @@ const files = JSON.parse(
   fs.readFileSync("cache/files.json", "utf8"),
 ) as FileMetadata[];
 
-await syncFiles(files);
+syncFiles(files).catch((err: unknown) => {
+  console.error(err);
+  process.exitCode = 1;
+});
