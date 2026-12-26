@@ -9,7 +9,7 @@
  */
 
 (async function photosyncCollectAndSend() {
-  const SERVER_URL = "http://localhost:3847/api/files";
+  const SERVER_URL = "http://localhost:3849/api/files";
   const PAGE_SIZE = 100;
   /** General tag id (label). Set to null to omit filter (not all deployments support this). */
   const GENERAL_TAG_ID = 3;
